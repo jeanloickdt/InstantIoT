@@ -1,7 +1,7 @@
 #pragma once
 /**
  * ============================================================
- *  BinaryCodec.hpp — iWidgets v1 binary codec
+ *  BinaryCodec.hpp — the binary frame codec (protocol 2.0, PROTOCOL-2.0.md)
  * ============================================================
  *
  * Protocol:
@@ -14,9 +14,8 @@
  * would bring no robustness and caused drops after
  * app or device restart (desynchronized counters).
  *
- * EVENT code convention:
- *   0x01..0x0E = Device → App (push events)
- *   0x10..0x1F = App → Device (received commands)
+ * In 2.0 the EVENT slot carries a signal's type tag (SIGNAL_TAG_*), and
+ * 0 in a heartbeat.
  *
  * CRC-8/SMBUS poly=0x07
  * Strings: uint8 LEN + bytes
@@ -33,26 +32,8 @@
 namespace iiot {
 
 // ============================================================
-//  TYPE CODES
+//  TYPE CODES — the 1.x widget types are gone: 2.0 only sends these two
 // ============================================================
-
-static const uint8_t TYPE_SIMPLEBUTTON     = 0x01;
-static const uint8_t TYPE_ADVANCEDBUTTON   = 0x02;
-static const uint8_t TYPE_GAUGE            = 0x03;
-static const uint8_t TYPE_JOYSTICK         = 0x04;
-static const uint8_t TYPE_HLEVEL           = 0x05;
-static const uint8_t TYPE_VLEVEL           = 0x06;
-static const uint8_t TYPE_METRIC           = 0x07;
-static const uint8_t TYPE_SEGSWITCH        = 0x08;
-static const uint8_t TYPE_ADVANCEDCHART    = 0x09;
-static const uint8_t TYPE_HSLIDER          = 0x0A;
-static const uint8_t TYPE_VSLIDER          = 0x0B;
-static const uint8_t TYPE_LED              = 0x0C;
-static const uint8_t TYPE_SWITCH           = 0x0D;
-static const uint8_t TYPE_DIRECTIONPAD     = 0x0E;
-static const uint8_t TYPE_TEXT             = 0x0F;
-static const uint8_t TYPE_BARCHART          = 0x10;
-static const uint8_t TYPE_EMERGENCYBUTTON   = 0x11;
 
 // Service frame: periodic heartbeat emitted by the device in
 // TCP Server mode. The server receives → does not dispatch to apps,
@@ -60,16 +41,10 @@ static const uint8_t TYPE_EMERGENCYBUTTON   = 0x11;
 // empty payload.
 static const uint8_t TYPE_HEARTBEAT         = 0xFE;
 
-// InstantIoT 2.0 — the value path. Free: widget types stop at 0x11.
+// InstantIoT 2.0 — the value path.
 static const uint8_t TYPE_SIGNAL            = 0x20;
 
-// An EVENT — a fact, not a state. Same layout as a signal: a one-byte
-// address in the WID slot, and the EVENT slot finally carrying an event
-// (CMD_PRESS, CMD_TOGGLE…), which is what it was made for.
-//
-// Why it cannot be a signal: a value is idempotent. Three presses write
-// 1, 1, 1 — only one transition is observable, so two
-// appuis disparaissent. Aucun réglage ne comble cet écart.
+// The value's type, carried in the EVENT slot of a signal frame.
 static const uint8_t SIGNAL_TAG_BOOL        = 0x01;
 static const uint8_t SIGNAL_TAG_INT         = 0x02;
 static const uint8_t SIGNAL_TAG_FLOAT       = 0x03;
@@ -86,56 +61,6 @@ static const uint8_t SIGNAL_TAG_STRING      = 0x04;
  * is what this bit carries.
  */
 static const uint8_t SIGNAL_TAG_RESTORE     = 0x80;
-
-// ============================================================
-//  EVENT CODES — Device → App (0x01..0x0E)
-// ============================================================
-
-static const uint8_t EV_SETVALUE           = 0x01;
-static const uint8_t EV_SETRANGE           = 0x02;
-static const uint8_t EV_UPDATE             = 0x03;
-static const uint8_t EV_SETBRIGHTNESS      = 0x04;
-static const uint8_t EV_SETCOLOR           = 0x05;
-static const uint8_t EV_SETSECONDARY       = 0x02;
-static const uint8_t EV_ADDPOINT           = 0x01;
-static const uint8_t EV_ADDTIMEDPOINT      = 0x02;
-static const uint8_t EV_CLEARSERIES        = 0x03;
-static const uint8_t EV_CLEARALL           = 0x04;
-static const uint8_t EV_SETSERIESDATA      = 0x05;
-static const uint8_t EV_SETTEXT            = 0x01;
-
-// BarChart (TYPE_BARCHART)
-static const uint8_t EV_BAR_SETVALUES      = 0x01;  // [count:u8][values:float×count]
-static const uint8_t EV_BAR_SETBAR         = 0x02;  // [index:u8][value:float]
-static const uint8_t EV_BAR_CLEAR          = 0x03;  // no payload
-
-// ============================================================
-//  COMMAND CODES — App → Device (0x10..0x1F)
-// ============================================================
-
-static const uint8_t CMD_PRESS             = 0x01;
-static const uint8_t CMD_RELEASE           = 0x02;
-static const uint8_t CMD_LONGPRESS         = 0x03;
-static const uint8_t CMD_TOGGLE            = 0x04;
-static const uint8_t CMD_POSCHANGED        = 0x01;
-static const uint8_t CMD_RELEASED          = 0x02;
-static const uint8_t CMD_TURNON            = 0x01;
-static const uint8_t CMD_TURNOFF           = 0x02;
-static const uint8_t CMD_SWITCHVALUE       = 0x04;
-static const uint8_t CMD_BTNPRESSED        = 0x01;
-static const uint8_t CMD_BTNLONGPRESSED    = 0x02;
-static const uint8_t CMD_BTNRELEASED       = 0x03;
-static const uint8_t CMD_SELCHANGED        = 0x01;
-static const uint8_t CMD_SEGSELECTED       = 0x02;
-static const uint8_t CMD_SEGDESELECTED     = 0x03;
-static const uint8_t CMD_VALUECHANGING     = 0x10;
-static const uint8_t CMD_VALUECHANGED      = 0x11;
-static const uint8_t CMD_DRAGSTARTED       = 0x12;
-static const uint8_t CMD_DRAGENDED         = 0x13;
-
-// EmergencyButton (TYPE_EMERGENCYBUTTON) — App → Device
-static const uint8_t CMD_EMERGENCY_TRIGGER = 0x01;  // no payload
-static const uint8_t CMD_EMERGENCY_RESET   = 0x02;  // no payload
 
 // ============================================================
 //  CRC-8/SMBUS poly=0x07
@@ -171,15 +96,6 @@ static void writeFloatLE(uint8_t* buf, float val) {
     buf[1] = (bits >> 8)  & 0xFF;
     buf[2] = (bits >> 16) & 0xFF;
     buf[3] = (bits >> 24) & 0xFF;
-}
-
-static float readFloatLE(const uint8_t* buf) {
-    uint32_t bits = (uint32_t)buf[0]
-                  | ((uint32_t)buf[1] << 8)
-                  | ((uint32_t)buf[2] << 16)
-                  | ((uint32_t)buf[3] << 24);
-    float val; memcpy(&val, &bits, 4);
-    return val;
 }
 
 // ============================================================
