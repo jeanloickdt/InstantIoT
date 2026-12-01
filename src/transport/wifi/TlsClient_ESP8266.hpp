@@ -219,7 +219,11 @@ protected:
     void onLinkUp() override {
         if (insecure_ || sntpStarted_ || clockIsSet()) return;
         IIOT_LOG("[TLS8266] Asking " INSTANTIOT_SNTP_SERVER " what time it is");
-        configTime(0, 0, INSTANTIOT_SNTP_SERVER);
+        // Le fuseau du sketch reste le sien : `configTime(0, 0, …)` remettait l'heure en UTC par-dessus
+        // un `configTime(3600, 3600, …)` posé dans setup() (audit v1, 30 nov.).
+        const char* tz = getenv("TZ");
+        if (tz && *tz) configTime(tz, INSTANTIOT_SNTP_SERVER);
+        else configTime(0, 0, INSTANTIOT_SNTP_SERVER);
         sntpStarted_ = true;
     }
 
