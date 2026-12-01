@@ -161,9 +161,11 @@ public:
 
         // TCP dropped → reconnect (with backoff)
         if (!client_.connected()) {
-            // Closed within seconds of the login, before the session held: the server refused the
-            // board. Say it once — with debug off, it otherwise looks exactly like a network fault.
-            if (connectedAt_ != 0 && !sessionHeld_ && millis() - connectedAt_ < 5000UL && !noticeRefused_) {
+            // Closed before the session held (INSTANTIOT_SESSION_HELD_MS): the server refused the
+            // board. Some modules (UNO R4) only see the close after several seconds, so the window is
+            // the whole "not held yet" period. Say it once — with debug off, it otherwise looks
+            // exactly like a network fault.
+            if (connectedAt_ != 0 && !sessionHeld_ && !noticeRefused_) {
                 noticeRefused_ = true;
                 IIOT_NOTICE("InstantIoT: the server closed the connection right after login. Check DEVICE_TOKEN (wrong token, deleted board, plan limit, or the same token on another board).");
             }
