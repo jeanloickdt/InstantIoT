@@ -177,21 +177,6 @@ public:
      */
     uint32_t ignoredFrames() const { return _core ? _core->ignoredFrames() : 0; }
 
-    /**
-     * The board's configuration.
-     *
-     * It belongs to the core, which only exists after `begin()`. Before
-     * that there is nothing to return and no reference to invent: this
-     * empty store absorbs the writes so the call still means something
-     * too early, and the log says they will not apply.
-     */
-    DeviceConfig& config() {
-        if (_core) return _core->config();
-        tooEarly();
-        static DeviceConfig noEffect;
-        return noEffect;
-    }
-
 private:
     InstantIoTCoreBase* _core = nullptr;
 

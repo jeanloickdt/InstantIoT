@@ -196,10 +196,13 @@ int main() {
 
     section("What is not a signal is not claimed");
     {
-        uint8_t frame[128];
-        size_t n = codec.encode(frame, sizeof(frame), "dev1", "btn1",
-                                TYPE_SIMPLEBUTTON, CMD_PRESS);
-        ok(n > 0, "a widget frame still encodes");
+        // A 1.x widget frame — device "dev1", widget "btn1", a press — as the
+        // old generic encoder built it. The encoder is gone; the bytes stay.
+        static const uint8_t frame[] = {
+            0xAA, 0x01, 0x0D, 0x00, 0x01, 0x04, 'd', 'e', 'v', '1',
+            0x04, 'b', 't', 'n', '1', 0x01, 0x01, 0xB6 };
+        size_t n = sizeof(frame);
+        ok(frame[n - 1] == crc8(frame + 4, n - 5), "a widget frame, CRC and all");
         uint8_t a = 0, t = 0; const uint8_t* pl = nullptr; size_t pn = 0; bool rp = false;
         ok(!BinaryCodec::decodeSignal(frame, n, a, t, pl, pn, rp),
            "…and the signal decoder leaves it alone, or every button press would vanish");
@@ -213,10 +216,10 @@ int main() {
         // The dangerous one: a widget frame shaped EXACTLY like a signal —
         // no device list, a one-character widget id. Only the TYPE byte tells
         // them apart, so only the TYPE check can save this press.
-        uint8_t frame[128];
-        size_t n = codec.encode(frame, sizeof(frame), nullptr, "A",
-                                TYPE_SIMPLEBUTTON, CMD_PRESS);
-        ok(n > 0 && frame[4] == 0x00 && frame[5] == 0x01,
+        static const uint8_t frame[] = {
+            0xAA, 0x01, 0x05, 0x00, 0x00, 0x01, 'A', 0x01, 0x01, 0xE9 };
+        size_t n = sizeof(frame);
+        ok(frame[n - 1] == crc8(frame + 4, n - 5) && frame[4] == 0x00 && frame[5] == 0x01,
            "the collision case is really built: DEV_COUNT 0, WID_LEN 1");
         uint8_t a = 0, t = 0; const uint8_t* pl = nullptr; size_t pn = 0; bool rp = false;
         ok(!BinaryCodec::decodeSignal(frame, n, a, t, pl, pn, rp),

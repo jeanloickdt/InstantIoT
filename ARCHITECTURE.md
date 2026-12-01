@@ -103,14 +103,12 @@ src/
 │
 ├─ core/
 │   ├─ Transport.h              ITransport interface
-│   ├─ MessageSender.h          IMessageSender interface
 │   ├─ BinaryCodec.hpp          encode/decode — frames and signals
 │   ├─ InstantIoTCore.hpp       main loop: RX assembly, TX, heartbeat
 │   ├─ InstantIoTSignals.hpp    SignalRef, the I0..I255 constants
 │   ├─ SignalEvents.hpp         SignalValue, the handler list, dispatch
 │   ├─ SignalToWidget.hpp       gesture/position/pad decoding
-│   ├─ InstantIoTMessage.hpp    typed event structs (SimpleButtonEvent…)
-│   └─ InstantIoTDeviceConfig.hpp
+│   └─ InstantIoTMessage.hpp    typed event structs (SimpleButtonEvent…)
 │
 ├─ transport/
 │   ├─ TcpSession.hpp                    ★ everything a TCP link is NOT
@@ -314,12 +312,12 @@ InstantIoTCoreBase::sendSignal(address, tag, payload, len)
 BinaryCodec::encodeSignal(...)  →  _transport.write(...)
 ```
 
-### Why a second encoder
+### Two encoders, both fixed in shape
 
-`BinaryCodec::encode` writes the widget id with `writeString`, which is
-length-prefixed and NUL-terminated. An address of value 0 would be an empty
-string. `encodeSignal` exists for that one reason: it lays the address down as
-a raw byte.
+`encodeSignal` lays the address down as a raw byte in the `WID` slot.
+`encodeHeartbeat` writes the nine bytes of the heartbeat, always the same
+(PROTOCOL-2.0.md §4). The 1.x generic encoder — a device list, a named widget
+— is gone: nothing sent it any more but the heartbeat.
 
 ### The frame
 
@@ -673,7 +671,7 @@ hardware to be wrong.
 | `test_destinations.cpp` | the defaults a sketch gets without asking |
 | `decoders.cpp` | the gesture convention, positions, pad names |
 | `dsl_on_signals.cpp` | that the macros expand and register |
-| `heartbeat_frame.cpp` | that the beat carries no invented board name, and the one a sketch chooses |
+| `heartbeat_frame.cpp` | the heartbeat, byte for byte: nine bytes, no board name |
 
 The frames are routed through the real `processFrame`, not a copy of it —
 a copy keeps passing on the day the original changes.
@@ -822,8 +820,10 @@ Written down rather than left to be rediscovered.
   unreachable road made unreachable switches. `Codec.h` and `DecodedMessage`
   went too, having no other reader.
 
-  `encode` stays — the heartbeat still uses it — and so do `encodeSignal` and
-  `decodeSignal`, which are the 2.0 path. A sketch that redefined one of the
+  `encode` went later (30 nov.): the heartbeat now writes its nine fixed
+  bytes with `encodeHeartbeat`, and `DeviceConfig`, `config()` and
+  `IMessageSender` left with it. `encodeSignal` and `decodeSignal` stay:
+  they are the 2.0 path. A sketch that redefined one of the
   flags still compiles: a `#define` nobody reads does nothing.
 
   It was a decision about the public surface of a header, not a cleanup, and

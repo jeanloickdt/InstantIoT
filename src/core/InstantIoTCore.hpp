@@ -10,14 +10,12 @@
 #include "BinaryCodec.hpp"
 #include "InstantIoTSignals.hpp"
 #include "SignalEvents.hpp"
-#include "InstantIoTDeviceConfig.hpp"
 #include "InstantIoTMessage.hpp"
-#include "MessageSender.h"
 #include "../InstantIoTConfig.h"
 
 namespace iiot {
 
-class InstantIoTCoreBase : public IMessageSender {
+class InstantIoTCoreBase {
 public:
 
     InstantIoTCoreBase(ITransport& transport)
@@ -93,7 +91,7 @@ public:
         _lastHeartbeatSent = 0;  // force a quick emission after set
     }
 
-    bool connected() override {
+    bool connected() {
         return _transport.connected();
     }
 
@@ -129,29 +127,6 @@ public:
 
     /** How many signal frames the ceiling refused since boot — a sketch that sees this climb is writing too fast. */
     uint32_t refusedSignals() const { return _refusedSignals; }
-
-    bool sendBinary(
-        const char* widgetId,
-        uint8_t typeCode,
-        uint8_t eventCode,
-        const uint8_t* payloadBytes = nullptr,
-        size_t payloadLen = 0
-    ) override {
-        if (!_transport.connected()) return false;
-
-        size_t len = _codec.encode(
-            _txBuffer, sizeof(_txBuffer),
-            _config.getDeviceId(),
-            widgetId,
-            typeCode,
-            eventCode,
-            payloadBytes,
-            payloadLen
-        );
-
-        if (len == 0) return false;
-        return _transport.write(_txBuffer, len) == len;
-    }
 
     // ════════════════════════════════════════════════════════
     // 📡 SIGNALS (InstantIoT 2.0) — the value path
@@ -242,16 +217,9 @@ public:
         if (_signalCredit > cap) _signalCredit = cap;
     }
 
-    // ════════════════════════════════════════════════════════
-    // ⚙️ CONFIG
-    // ════════════════════════════════════════════════════════
-
-    DeviceConfig& config() { return _config; }
-
 protected:
     ITransport&  _transport;
     BinaryCodec  _codec;
-    DeviceConfig _config;
 
     uint8_t _rxBuffer[INSTANT_RX_BUFFER_SIZE];
     size_t  _rxPos;
@@ -311,8 +279,8 @@ protected:
         uint32_t now = millis();
         if (now - _lastHeartbeatSent < _heartbeatMs) return;
         _lastHeartbeatSent = now;
-        // Empty WID + TYPE_HEARTBEAT + EVENT 0 + no payload
-        sendBinary("", TYPE_HEARTBEAT, 0);
+        size_t n = BinaryCodec::encodeHeartbeat(_txBuffer, sizeof(_txBuffer));
+        _transport.write(_txBuffer, n);
     }
 
     // ════════════════════════════════════════════════════════

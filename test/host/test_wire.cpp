@@ -4,8 +4,8 @@
  * A relay in trouble, a hostile intermediary or a gateway in a loop can all
  * send more than a board wants. This bench checks that one `loop()` reads a
  * bounded amount and hands the turn back, that a burst of noise does not
- * lose the frame that follows it, and that the legacy encoder refuses a
- * name that does not fit instead of writing past its buffer.
+ * lose the frame that follows it, and that the heartbeat leaves byte for
+ * byte.
  */
 
 #include <Arduino.h>
@@ -51,7 +51,13 @@ struct ScriptedTransport : ITransport {
         head += n;
         return (int)n;
     }
-    size_t write(const uint8_t*, size_t len) override { return len; }
+    uint8_t sent[64];
+    size_t  sentLen = 0;
+    size_t write(const uint8_t* b, size_t len) override {
+        sentLen = len < sizeof(sent) ? len : sizeof(sent);
+        memcpy(sent, b, sentLen);
+        return len;
+    }
 };
 
 static ScriptedTransport wire;
@@ -59,6 +65,7 @@ static ScriptedTransport wire;
 struct TestCore : InstantIoTCoreBase {
     TestCore() : InstantIoTCoreBase(wire) {}
     using InstantIoTCoreBase::readLoop;
+    using InstantIoTCoreBase::heartbeatTick;
 };
 static TestCore core;
 
@@ -99,19 +106,17 @@ int main() {
     while (wire.pending() > 0) core.readLoop();
     ok((size_t)signalsSeen == many, "every frame arrives, none lost to an overflow reset");
 
-    section("The legacy encoder refuses what does not fit");
-    char longName[300];
-    memset(longName, 'x', sizeof(longName) - 1);
-    longName[sizeof(longName) - 1] = '\0';
-    uint8_t out[512];
-    ok(codec.encode(out, sizeof(out), "dev", longName, 0x01, 0x00) == 0,
-       "a widget name longer than a byte is refused, not truncated and overrun");
-    char name200[201]; memset(name200, 'w', 200); name200[200] = '\0';
-    char dev200[201];  memset(dev200,  'd', 200); dev200[200]  = '\0';
-    ok(codec.encode(out, sizeof(out), dev200, name200, 0x01, 0x00) == 0,
-       "two names that fit a byte each but not the body together are refused");
-    ok(codec.encode(out, sizeof(out), "dev1", "btn1", 0x01, 0x00) > 0,
-       "an ordinary frame still builds");
+    section("The heartbeat leaves byte for byte");
+    static const uint8_t BEAT[9] = { 0xAA, 0x01, 0x04, 0x00, 0x00, 0x00, 0xFE, 0x00, 0xC2 };
+    core.setHeartbeat(5000);
+    wire.sentLen = 0;
+    fakeMillis() = 1000;
+    core.heartbeatTick();
+    ok(wire.sentLen == 0, "nothing before the interval");
+    fakeMillis() = 5000;
+    core.heartbeatTick();
+    ok(wire.sentLen == sizeof(BEAT), "nine bytes when it is due");
+    ok(memcmp(wire.sent, BEAT, sizeof(BEAT)) == 0, "the very bytes the server expects");
 
     printf("\n%d checks, %d failure%s\n", checks, failures, failures == 1 ? "" : "s");
     return failures == 0 ? 0 : 1;

@@ -182,21 +182,6 @@ static float readFloatLE(const uint8_t* buf) {
     return val;
 }
 
-/**
- * A length-prefixed string into `room` bytes. Returns 0 — and writes
- * nothing — when it does not fit: a name longer than the wire's one-byte
- * length, or longer than what is left of the body. It used to truncate
- * the length to a byte and copy the whole string anyway, past the end of
- * a stack buffer.
- */
-static size_t writeString(uint8_t* buf, size_t room, const char* str) {
-    size_t len = str ? strlen(str) : 0;
-    if (len > 255 || 1 + len > room) return 0;
-    buf[0] = (uint8_t)len;
-    if (len) memcpy(buf + 1, str, len);
-    return 1 + len;
-}
-
 // ============================================================
 //  BINARYCODEC
 // ============================================================
@@ -212,63 +197,27 @@ public:
     }
 
     // ============================================================
-    //  ENCODE — payload bytes → complete binary frame
+    //  ENCODE — HEARTBEAT
     // ============================================================
 
-    size_t encode(
-        uint8_t* buffer,
-        size_t bufferSize,
-        const char* deviceId,
-        const char* widgetId,
-        uint8_t typeCode,
-        uint8_t eventCode,
-        const uint8_t* payloadBytes = nullptr,
-        size_t payloadLen = 0
-    ) {
-        uint8_t body[256];
-        size_t b = 0;
-
-        // DEV_COUNT + DEV
-        if (deviceId && deviceId[0] != '\0') {
-            body[b++] = 1;
-            size_t w = writeString(body + b, sizeof(body) - b, deviceId);
-            if (w == 0) return 0;
-            b += w;
-        } else {
-            body[b++] = 0;
-        }
-
-        // WID_LEN + WID
-        size_t w = writeString(body + b, sizeof(body) - b, widgetId);
-        if (w == 0) return 0;
-        b += w;
-        if (b + 2 > sizeof(body)) return 0;
-
-        // TYPE + EVENT
-        body[b++] = typeCode;
-        body[b++] = eventCode;
-
-        // PAYLOAD
-        if (payloadBytes && payloadLen > 0) {
-            if (b + payloadLen > sizeof(body)) return 0;
-            memcpy(body + b, payloadBytes, payloadLen);
-            b += payloadLen;
-        }
-
-        uint16_t len = (uint16_t)b;
-        uint8_t  crc = crc8(body, b);
-
-        // header(4) + body + crc(1)
-        size_t frameSize = 4 + b + 1;
-        if (frameSize > bufferSize) return 0;
-
-        size_t pos = 0;
-        buffer[pos++] = 0xAA;
-        buffer[pos++] = 0x01;
-        writeU16LE(buffer + pos, len); pos += 2;
-        memcpy(buffer + pos, body, b); pos += b;
-        buffer[pos++] = crc;
-        return pos;
+    /**
+     * The heartbeat: nine bytes, always the same.
+     *
+     *   AA | 01 | LEN=4 | DEV_COUNT=0 | WID_LEN=0 | FE | EVENT=0 | CRC
+     *
+     * No device field — the relay knows the board from its token — and no
+     * widget: the server only resets its timeout on it. Returns 0 if the
+     * buffer is too small.
+     */
+    static size_t encodeHeartbeat(uint8_t* buffer, size_t bufferSize) {
+        const uint8_t body[4] = { 0x00, 0x00, TYPE_HEARTBEAT, 0x00 };
+        if (bufferSize < 9) return 0;
+        buffer[0] = 0xAA;
+        buffer[1] = 0x01;
+        writeU16LE(buffer + 2, sizeof(body));
+        memcpy(buffer + 4, body, sizeof(body));
+        buffer[8] = crc8(body, sizeof(body));
+        return 9;
     }
 
     // ============================================================

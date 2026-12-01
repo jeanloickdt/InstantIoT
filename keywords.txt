@@ -32,7 +32,6 @@ heartbeatEvery	KEYWORD2
 
 InstantIoTCoreBase	KEYWORD1
 InstantTimer	KEYWORD1
-DeviceConfig	KEYWORD1
 
 
 #######################################
@@ -138,7 +137,6 @@ setText	KEYWORD2
 #######################################
 
 config	KEYWORD2
-setDeviceId	KEYWORD2
 setDeviceName	KEYWORD2
 setDashboardId	KEYWORD2
 
