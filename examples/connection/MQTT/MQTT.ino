@@ -24,7 +24,7 @@
  * Boards: ESP32, Arduino UNO R4 WiFi.
  *************************************************************/
 
-#if defined(ARDUINO_UNOR4_WIFI)
+#if defined(ARDUINO_UNOWIFIR4)
   #include <WiFiS3.h>
 #else
   #include <WiFi.h>
@@ -45,10 +45,10 @@ const int   MQTT_PORT = 18883;
   #define LED_BUILTIN 2
 #endif
 
-#if defined(ARDUINO_UNOR4_WIFI)
-  WiFiSSLClient network;      // the R4's Wi-Fi chip checks the server itself
+#if defined(ARDUINO_UNOWIFIR4)
+  WiFiSSLClient network;      // the encryption runs on the R4's Wi-Fi chip
 #else
-  WiFiClientSecure network;   // checked against the roots below, in setup()
+  WiFiClientSecure network;
 #endif
 PubSubClient mqtt(network);
 unsigned long lastSend = 0;
@@ -92,7 +92,9 @@ void setup() {
     }
     Serial.println(" connected");
 
-#if !defined(ARDUINO_UNOR4_WIFI)
+#if defined(ARDUINO_UNOWIFIR4)
+    network.setCACert(INSTANTIOT_LE_ROOT_X1);    // this Wi-Fi chip takes one root only
+#else
     network.setCACert(INSTANTIOT_LE_ROOT_CAS);
 #endif
     mqtt.setServer(MQTT_HOST, MQTT_PORT);
