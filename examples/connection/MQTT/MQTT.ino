@@ -1,15 +1,17 @@
 /*************************************************************
  * InstantIoT — a board that speaks MQTT
  *
- * No InstantIoT library here: any MQTT client can join InstantIoT Cloud.
- * This sketch uses PubSubClient, the most common one on Arduino.
+ * Any MQTT client can join InstantIoT Cloud: this sketch uses PubSubClient,
+ * the most common one on Arduino. From the InstantIoT library it only takes
+ * the Let's Encrypt root certificates, to check it talks to the real server.
  *
  * What it does:
  *   - sends a temperature on signal I0 every 3 seconds;
  *   - turns the LED on or off when you flip signal I1 in the app.
  *
  * The rules, in short:
- *   - user name = the board token (the password is not read);
+ *   - encrypted (TLS), port 8883; user name = the board token
+ *     (the password is not read);
  *   - send a value:   topic "instantiot/I<n>", text "23.5", "42", "on"…
  *   - receive one:    subscribe to "instantiot/cmd/#",
  *                     each command arrives on "instantiot/cmd/I<n>".
@@ -26,22 +28,28 @@
   #include <WiFiS3.h>
 #else
   #include <WiFi.h>
+  #include <WiFiClientSecure.h>
 #endif
 #include <PubSubClient.h>
+#include <InstantIoT.h>   // only for INSTANTIOT_LE_ROOT_CAS
 
 const char* WIFI_SSID    = "MyWiFi";
 const char* WIFI_PASS    = "MyPassword";
 const char* DEVICE_TOKEN = "PASTE_TOKEN_HERE";
 
-// Test server (no encryption yet). Port 8883 with TLS comes before release.
+// The test server. At release: "instantiot.cloud", port 8883.
 const char* MQTT_HOST = "api-dev.instantiot.io";
-const int   MQTT_PORT = 11883;
+const int   MQTT_PORT = 18883;
 
 #ifndef LED_BUILTIN
   #define LED_BUILTIN 2
 #endif
 
-WiFiClient network;
+#if defined(ARDUINO_UNOR4_WIFI)
+  WiFiSSLClient network;      // the R4's Wi-Fi chip checks the server itself
+#else
+  WiFiClientSecure network;   // checked against the roots below, in setup()
+#endif
 PubSubClient mqtt(network);
 unsigned long lastSend = 0;
 
@@ -84,6 +92,9 @@ void setup() {
     }
     Serial.println(" connected");
 
+#if !defined(ARDUINO_UNOR4_WIFI)
+    network.setCACert(INSTANTIOT_LE_ROOT_CAS);
+#endif
     mqtt.setServer(MQTT_HOST, MQTT_PORT);
     mqtt.setCallback(onCommand);
 }
