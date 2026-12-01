@@ -121,6 +121,25 @@ int main() {
         ok(r.value > 23.39f && r.value < 23.41f, "with the right value");
     }
 
+    section("Text and big integers leave as what they are");
+    {
+        // Audit v1 (30 nov.) : un String partait comme `true`, un long était coupé à 16 bits sur AVR.
+        link.forget();
+        String texte("Bonjour");
+        ok(InstantIoT.write(I5, texte), "a String leaves");
+        uint8_t addr = 0, tag = 0; const uint8_t* payload = nullptr; size_t n = 0; bool restore = false;
+        bool lu = BinaryCodec::decodeSignal(link.sent, link.sortiLen, addr, tag, payload, n, restore);
+        ok(lu && tag == SIGNAL_TAG_STRING, "…tagged as text, not as a bool");
+        ok(n == 7 && memcmp(payload, "Bonjour", 7) == 0, "…with its characters");
+
+        fakeMillis() += 1000;   // le plafond de débit se remplit
+        link.forget();
+        ok(InstantIoT.write(I6, 100000L), "a long leaves");
+        lu = BinaryCodec::decodeSignal(link.sent, link.sortiLen, addr, tag, payload, n, restore);
+        int32_t v = 0; if (lu && n == 4) memcpy(&v, payload, 4);
+        ok(lu && tag == SIGNAL_TAG_INT && v == 100000, "…as 32 bits: 100000 stays 100000");
+    }
+
     section("Twice begin(): the second builds no second core");
     {
         PaperLink other;

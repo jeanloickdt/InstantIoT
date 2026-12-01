@@ -169,6 +169,16 @@ public:
      * @return true when a frame actually left. `false` means the ceiling
      *         swallowed this call, which is not an error.
      */
+    /** Un entier, toujours sur 4 octets, petit-boutiste. */
+    bool writeInt32(SignalRef sig, int32_t value) {
+        uint8_t p[4];
+        p[0] = (uint8_t)(value & 0xFF);
+        p[1] = (uint8_t)((value >> 8) & 0xFF);
+        p[2] = (uint8_t)((value >> 16) & 0xFF);
+        p[3] = (uint8_t)((value >> 24) & 0xFF);
+        return sendSignal(sig.addr, SIGNAL_TAG_INT, p, 4);
+    }
+
     bool write(SignalRef sig, float value) {
         uint8_t p[4];
         writeFloatLE(p, value);
@@ -180,14 +190,7 @@ public:
         return sendSignal(sig.addr, SIGNAL_TAG_BOOL, p, 1);
     }
 
-    bool write(SignalRef sig, int value) {
-        uint8_t p[4];
-        p[0] = (uint8_t)(value & 0xFF);
-        p[1] = (uint8_t)((value >> 8) & 0xFF);
-        p[2] = (uint8_t)((value >> 16) & 0xFF);
-        p[3] = (uint8_t)((value >> 24) & 0xFF);
-        return sendSignal(sig.addr, SIGNAL_TAG_INT, p, 4);
-    }
+    bool write(SignalRef sig, int value) { return writeInt32(sig, (int32_t)value); }
 
     /**
      * The convenience overloads — and they are not a convenience.
@@ -203,12 +206,14 @@ public:
      * most natural thing to write is the thing that compiles.
      */
     bool write(SignalRef sig, double value)        { return write(sig, (float)value); }
-    bool write(SignalRef sig, long value)          { return write(sig, (int)value); }
-    bool write(SignalRef sig, unsigned long value) { return write(sig, (int)value); }
-    bool write(SignalRef sig, unsigned int value)  { return write(sig, (int)value); }
-    bool write(SignalRef sig, short value)         { return write(sig, (int)value); }
-    bool write(SignalRef sig, unsigned short value){ return write(sig, (int)value); }
-    bool write(SignalRef sig, unsigned char value) { return write(sig, (int)value); }
+    // Tous les entiers partent en 32 bits. Sur AVR, `int` n'en a que 16 : passer par `int` coupait un
+    // `long` ou un `millis()` à 16 bits (audit v1, 30 nov.).
+    bool write(SignalRef sig, long value)          { return writeInt32(sig, (int32_t)value); }
+    bool write(SignalRef sig, unsigned long value) { return writeInt32(sig, (int32_t)value); }
+    bool write(SignalRef sig, unsigned int value)  { return writeInt32(sig, (int32_t)value); }
+    bool write(SignalRef sig, short value)         { return writeInt32(sig, (int32_t)value); }
+    bool write(SignalRef sig, unsigned short value){ return writeInt32(sig, (int32_t)value); }
+    bool write(SignalRef sig, unsigned char value) { return writeInt32(sig, (int32_t)value); }
 
     bool write(SignalRef sig, const char* value) {
         if (!value) return false;
@@ -216,6 +221,13 @@ public:
         if (n > 48) n = 48;   // a signal carries a value, not a document
         return sendSignal(sig.addr, SIGNAL_TAG_STRING, (const uint8_t*)value, n);
     }
+
+    /**
+     * A `String` is text. Without this overload, `write(I5, monString)` compiled
+     * and sent `true`: a `String` converts to `bool` (its validity) before it
+     * converts to `const char*` (audit v1, 30 nov.).
+     */
+    bool write(SignalRef sig, const String& value) { return write(sig, value.c_str()); }
 
     /**
      * The ceiling this board applies to its own signal frames, in frames per

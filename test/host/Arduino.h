@@ -26,6 +26,8 @@ public:
     String(long v)  { char b[24]; snprintf(b, sizeof(b), "%ld", v);  _s = b; }
     String(float v) { char b[32]; snprintf(b, sizeof(b), "%.2f", v); _s = b; }
     const char* c_str() const { return _s.c_str(); }
+    /** Comme le vrai String d'Arduino : il se convertit en booléen (sa validité). C'est ce qui piégeait write(). */
+    operator bool() const { return true; }
     bool operator==(const char* o) const { return _s == (o ? o : ""); }
 private:
     std::string _s;
@@ -66,3 +68,15 @@ struct _FakeSerial {
     template <typename T> void println(T) { log += "\n"; }
 };
 static _FakeSerial Serial;
+
+/** Assez de HardwareSerial pour que SerialLink compile (le banc ne l'ouvre jamais). */
+class HardwareSerial {
+public:
+    void begin(unsigned long) {}
+    int available() { return 0; }
+    int read() { return -1; }
+    size_t write(const uint8_t*, size_t n) { return n; }
+    size_t write(uint8_t) { return 1; }
+    void flush() {}
+    operator bool() const { return true; }
+};
