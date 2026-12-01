@@ -160,11 +160,11 @@ public:
     /**
      * Sends a measure: `InstantIoT.write(I0, readTemp())`.
      *
-     * The sketch may call this on every pass of `loop()`. The library applies
-     * the platform ceiling — `caps["messages.perSecond"]`, the very number the
-     * server's fuse enforces — so a beginner writing in the main loop can no
-     * longer be disconnected for flooding. It is COOPERATIVE: the server never
-     * trusts it, the fuse stays.
+     * The library applies the same ceiling as the server (10 frames/s, see
+     * PROTOCOL-2.0.md), so a sketch writing too fast is slowed, not cut. It is
+     * COOPERATIVE: the server never trusts it, its own limit stays. Every frame
+     * counts in the account's monthly messages: publish on a timer, not on
+     * every pass of `loop()`.
      *
      * @return true when a frame actually left. `false` means the ceiling
      *         swallowed this call, which is not an error.

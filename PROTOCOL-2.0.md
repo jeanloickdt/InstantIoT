@@ -179,12 +179,16 @@ list and recomputes the CRC before forwarding.
 
 ### Rate
 
-The Cloud and the server fuse a device at **50 frames per second**, with a
-burst of ten seconds' worth; above that the connection is cut. The library
-applies its own ceiling before the wire (`INSTANTIOT_DEFAULT_SIGNAL_RATE`,
-10 frames/s, burst 2×) and silently refuses the calls that exceed it —
-`write()` returns `false`. Frames from an app toward a device
-are fused at 30 per second.
+A device may send **10 frames per second**, with a burst of 100 (`plans.json`:
+`device.perSecond`, `device.burst`). Above that the server **drops** the extra
+frames; it cuts the connection only after 30 s at five times that rate. The
+library applies the same ceiling before the wire (`INSTANTIOT_DEFAULT_SIGNAL_RATE`,
+10 frames/s, burst 2×) and refuses the calls that exceed it — `write()` returns
+`false`. The server does not send this number to the board: both sides use the
+same default. Frames from an app toward a device are fused at 30 per second.
+
+Every frame counts in the account's monthly messages (3 M on the free plan, about
+one a second): publish a measure on a timer, every 10 s is plenty for a dashboard.
 
 An address the app has not declared is dropped by the server without a word.
 
