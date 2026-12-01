@@ -14,17 +14,26 @@ ISimpleButton(I0) {
     WHEN_RELEASED { digitalWrite(LED_BUILTIN, LOW);  }
 };
 
+InstantTimer timers;
+
+void publish() {
+    InstantIoT.write(I1, analogRead(A0) * 3.3 / 4095.0);
+}
+
 void setup() {
     InstantIoT.begin(WiFiLink("MyWiFi", "secret"), Cloud(TOKEN));
+    timers.every(10000, publish);   // one value every 10 s
 }
 
 void loop() {
     InstantIoT.loop();
-    InstantIoT.write(I1, analogRead(A0) * 3.3 / 4095.0);
+    timers.run();
 }
 ```
 
-One header. One object. One `begin`.
+One header. One object. One `begin`. Every value sent is a message on your plan:
+publish a measure on a timer (every 10 s is plenty for a dashboard), never on
+every pass of `loop()`.
 
 ---
 
