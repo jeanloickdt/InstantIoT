@@ -117,7 +117,7 @@ public:
         if (!_transport.connected()) return false;
         if (!refillSignalCredit()) return false;
 
-        size_t n = _codec.encodeSignal(_txBuffer, sizeof(_txBuffer), address, tag, payload, len);
+        size_t n = BinaryCodec::encodeSignal(_txBuffer, sizeof(_txBuffer), address, tag, payload, len);
         if (n == 0) return false;
         if (_transport.write(_txBuffer, n) != n) return false;
 
@@ -219,7 +219,6 @@ public:
 
 protected:
     ITransport&  _transport;
-    BinaryCodec  _codec;
 
     uint8_t _rxBuffer[INSTANT_RX_BUFFER_SIZE];
     size_t  _rxPos;
@@ -414,16 +413,6 @@ protected:
         return true;
     }
 
-
-    static void formatAddress(uint8_t v, char* out, size_t) {
-        if (v >= 100) { *out++ = '0' + (v / 100); v %= 100; *out++ = '0' + (v / 10); }
-        else if (v >= 10) { *out++ = '0' + (v / 10); }
-        *out++ = '0' + (v % 10);
-        *out = '\0';
-    }
-
-    /** `I255` + NUL. */
-    char _eventRef[5] = {0};
 
     /**
      * Where a text payload is terminated. 48 characters is what the server

@@ -102,15 +102,10 @@ static void writeFloatLE(uint8_t* buf, float val) {
 //  BINARYCODEC
 // ============================================================
 
+/** Stateless: every function is static. */
 class BinaryCodec {
 
-    char _deviceId[32];
-
 public:
-
-    BinaryCodec() {
-        _deviceId[0] = '\0';
-    }
 
     // ============================================================
     //  ENCODE — HEARTBEAT
@@ -157,7 +152,7 @@ public:
      * is already authenticated by the device token, so repeating the identity
      * on every frame would buy nothing and cost bytes.
      */
-    size_t encodeSignal(
+    static size_t encodeSignal(
         uint8_t* buffer,
         size_t bufferSize,
         uint8_t address,
