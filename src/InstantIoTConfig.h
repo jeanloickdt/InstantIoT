@@ -157,6 +157,20 @@
 // 🖨️ DEBUG MACROS
 // ============================================================
 
+/**
+ * What a beginner must see even with debug OFF: why the board is not online (Wi-Fi refused, server
+ * unreachable, server closing right after login). One line per streak of failures, never a flood.
+ * `#define INSTANTIOT_QUIET 1` before the include silences them.
+ */
+#ifndef INSTANTIOT_QUIET
+    #define INSTANTIOT_QUIET 0
+#endif
+#if INSTANTIOT_QUIET
+    #define IIOT_NOTICE(msg)
+#else
+    #define IIOT_NOTICE(msg)                Serial.println(F(msg))
+#endif
+
 #if INSTANTIOT_DEBUG
     #define IIOT_LOG(msg)                   Serial.println(F(msg))
     #define IIOT_LOG_VAL(msg, val)          do { Serial.print(F(msg)); Serial.println(val); } while(0)

@@ -139,6 +139,7 @@ public:
                 // proper stop the next attempt hits the same error — and
                 // let the backoff decide when to try again.
                 IIOT_LOG("[TcpSession] Link attempt timed out — will retry");
+                if (!noticeLink_) { noticeLink_ = true; IIOT_NOTICE("InstantIoT: Wi-Fi not connected yet - check WIFI_SSID / WIFI_PASS. Retrying..."); }
                 endLinkAttempt();
                 linkAttemptStartedAt_ = 0;
                 scheduleRetry();
@@ -160,6 +161,12 @@ public:
 
         // TCP dropped → reconnect (with backoff)
         if (!client_.connected()) {
+            // Closed within seconds of the login, before the session held: the server refused the
+            // board. Say it once — with debug off, it otherwise looks exactly like a network fault.
+            if (connectedAt_ != 0 && !sessionHeld_ && millis() - connectedAt_ < 5000UL && !noticeRefused_) {
+                noticeRefused_ = true;
+                IIOT_NOTICE("InstantIoT: the server closed the connection right after login. Check DEVICE_TOKEN (wrong token, deleted board, plan limit, or the same token on another board).");
+            }
             if (client_) client_.stop();
             if (!retryArmed_) {
                 // First pass after the drop: the retry waits its turn like
@@ -186,6 +193,9 @@ public:
         // has HELD: an accept followed by a drop is not a success.
         if (!sessionHeld_ && millis() - connectedAt_ >= INSTANTIOT_SESSION_HELD_MS) {
             sessionHeld_ = true;
+            // Online for real: the next failure gets its message again.
+            if (noticeLink_ || noticeServer_ || noticeRefused_) IIOT_NOTICE("InstantIoT: online.");
+            noticeLink_ = noticeServer_ = noticeRefused_ = false;
             backoffMs_ = INSTANTIOT_RECONNECT_BACKOFF_MIN_MS;
             retryAttempt_ = 0;
         }
@@ -351,6 +361,7 @@ private:
         prepareClient();
         if (!client_.connect(serverIp_, serverPort_)) {
             IIOT_LOG("[TcpSession] TCP connect FAILED");
+            if (!noticeServer_) { noticeServer_ = true; IIOT_NOTICE("InstantIoT: cannot reach the server. Retrying..."); }
             return false;
         }
         tuneSession();
@@ -462,6 +473,8 @@ private:
     bool        sessionHeld_ = false;
     /** True once the drop has been noticed and a retry scheduled. */
     bool        retryArmed_ = false;
+    // One message per streak of failures (see IIOT_NOTICE): reset once the session holds.
+    bool        noticeLink_ = false, noticeServer_ = false, noticeRefused_ = false;
     /** When the last attempt started, or 0 if nothing is in flight. */
     uint32_t    linkAttemptStartedAt_ = 0;
     uint32_t    heartbeatMs_;       // 0 = legacy, >0 = announced to server
