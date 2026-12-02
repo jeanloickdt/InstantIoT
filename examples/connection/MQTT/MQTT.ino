@@ -37,9 +37,9 @@ const char* WIFI_SSID    = "MyWiFi";
 const char* WIFI_PASS    = "MyPassword";
 const char* DEVICE_TOKEN = "PASTE_TOKEN_HERE";
 
-// The test server. At release: "instantiot.cloud", port 8883.
-const char* MQTT_HOST = "api-dev.instantiot.io";
-const int   MQTT_PORT = 18883;
+// InstantIoT Cloud: MQTT encrypted with TLS.
+const char* MQTT_HOST = "instantiot.cloud";
+const int   MQTT_PORT = 8883;
 
 #ifndef LED_BUILTIN
   #define LED_BUILTIN 2
